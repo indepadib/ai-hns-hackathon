@@ -20,9 +20,11 @@ try{
    return r.fulfill({status:400,json:{error:'Unexpected action '+b.action}});
   });
   await page.goto(base+'/mission-control/?view=talent');
-  await page.getByRole('button',{name:/Candidat Test/}).click();
+  await page.locator('.crm-name').first().click();
+  await page.locator('dialog.talent-modal[open]').waitFor();
   await page.locator('.profile-title h2').waitFor();assert.equal(await page.locator('.profile-title h2').textContent(),'Candidat Test');
   assert.equal(await page.locator('[data-profile-pane=overview]').isVisible(),true);
+  const dimensions=await page.locator('dialog').evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth,screen:innerWidth}));assert.ok(dimensions.width>=Math.min(1050,dimensions.screen-50));assert.ok(dimensions.scroll<=dimensions.width+1,JSON.stringify(dimensions));
   await page.screenshot({path:'browser-review/candidate-profile-'+viewport.width+'.png',fullPage:true});
   await page.locator('[data-profile-tab=project]').click();assert.equal(await page.locator('[data-profile-pane=project]').isVisible(),true);
   await page.locator('[data-profile-tab=application]').click();await page.getByText('Un projet fictif',{exact:true}).waitFor();
@@ -31,6 +33,6 @@ try{
   await page.locator('#p-decision').selectOption('retain');assert.equal(await page.locator('#p-stage').inputValue(),'rh-to-schedule');
   await page.locator('#p-notes').fill('Nouvelle note fictive');await page.locator('#p-save').click();await page.getByText('Enregistré.',{exact:true}).waitFor();
   await page.locator('[data-profile-tab=overview]').click();await page.getByText('Nouvelle note fictive',{exact:true}).waitFor();assert.equal(await page.locator('#profile-decision-label').textContent(),'Retenu');
-  const geometry=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&getComputedStyle(e).position!=='absolute').slice(0,12).map(e=>({tag:e.tagName,cls:e.className,rect:e.getBoundingClientRect().right}))}));assert.ok(geometry.scroll<=geometry.width+1,JSON.stringify(geometry));assert.deepEqual(errors,[]);await page.close();
+  const geometry=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&getComputedStyle(e).position!=='absolute').slice(0,12).map(e=>({tag:e.tagName,cls:e.className,rect:e.getBoundingClientRect().right}))}));assert.ok(geometry.scroll<=geometry.width+1,JSON.stringify(geometry));await page.locator('#crm-close').click();assert.equal(await page.locator('dialog').evaluate(el=>el.open),false);await page.locator('.crm-name').first().click();await page.locator('.profile-title h2').waitFor();await page.keyboard.press('Escape');assert.equal(await page.locator('dialog').evaluate(el=>el.open),false);assert.deepEqual(errors,[]);await page.close();
  }
 }finally{await browser.close()}
