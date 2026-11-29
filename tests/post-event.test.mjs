@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {postEventAction,thankYouMail,feedbackToken,validateFollowup} from '../lib/post-event.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {postEventAction,thankYouMail,feedbackToken,validateFollowup,pitchAssessment} from '../lib/post-event.mjs';
 function fixture(){
  const m=new Map();let rev=0,sends=0;
  const db={get:async k=>m.has(k)?structuredClone(m.get(k).value):null,getWithMetadata:async k=>m.has(k)?{data:structuredClone(m.get(k).value),etag:m.get(k).etag}:null,list:async({prefix=''})=>({blobs:[...m.keys()].filter(k=>k.startsWith(prefix)).map(key=>({key}))}),setJSON:async(k,value,opts={})=>{const old=m.get(k);if(opts.onlyIfNew&&old||opts.onlyIfMatch&&old?.etag!==opts.onlyIfMatch)return{modified:false};m.set(k,{value:structuredClone(value),etag:String(++rev)});return{modified:true}}};
@@ -28,4 +28,13 @@ test('Thanks campaign is attendance-bound, deduplicated, and feedback is separat
  assert.equal((await f.call('post-feedback-save',{token,scores,liked:'Les projets',improve:'Horaires'},null)).status,200);
  assert.equal((await f.call('post-feedback-save',{token,scores,liked:'Modification'},null)).value.already,true);
  const report=await f.call('post-feedback-report');assert.equal(report.value.responses.length,1);assert.equal(report.value.responses[0].liked,'Les projets');assert.ok(!Object.hasOwn(report.value.responses[0],'candidateId'));assert.ok(!Object.hasOwn(report.value.responses[0],'email'));
+});
+
+test('Pitch assessment uses observed criteria only, distinguishes collective work, and preserves explicit recruitment decisions',()=>{
+ const v=pitchAssessment({scope:'project',scores:{technical:8,build:9,business:9,rigor:null,communication:8},rationale:'Projet collectif',score:100});
+ assert.equal(v.coverage,85);assert.equal(v.score,85);assert.equal(v.scope,'project');assert.equal(v.scores.rigor,null);assert.equal(v.rationale,'Projet collectif');
+ assert.throws(()=>pitchAssessment({scope:'project',scores:{technical:11}}));
+ const x=validateFollowup({decision:'pending',stage:'to-review',pitchAssessment:v},{stage:'to-review'});
+ assert.equal(x.decision,'pending');assert.equal(x.pitchAssessment.score,85);
+ assert.equal(validateFollowup({decision:'retain',stage:'rh-to-schedule'},{stage:'to-review',pitchAssessment:v}).pitchAssessment.score,85);
 });
