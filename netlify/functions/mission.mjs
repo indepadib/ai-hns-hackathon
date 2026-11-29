@@ -1,3 +1,4 @@
+import {postEventAction} from '../../lib/post-event.mjs';
 import {nonselectionAction} from '../../lib/nonselection-mail.mjs';
 import {scoutAction} from '../../lib/talent-scout.mjs';
 import {guestAction,scanGuestPass,guestArrivalCount,verifyGuestToken,guestKey,juryGuestEligible,juryGuestExpiry,guestStudioEligible} from '../../lib/event-guests.mjs';
@@ -217,6 +218,13 @@ export default async function handler(request,context){
    const out=await guestAction({action,body,auth,db,secret,canSend:enabled,guestPlan:auth?.role==='admin'?readEnv('HNS_EVENT_GUEST_PLAN'):undefined,guestContacts:auth?.role==='admin'?readEnv('HNS_EVENT_GUEST_CONTACTS'):undefined,deliver:payload=>deliverInvitation(mailProvider(),payload,{db})});
    if(guestAdmin&&action==='guest-list'&&out.status===200)out.value.sendBlocker=sendBlocker;
    if(out.status===200&&out.value.guest?.passCode&&['guest-rsvp-read','guest-rsvp','guest-materials'].includes(action)){out.value.guest.qrCode=await QRCode.toDataURL(out.value.guest.passCode,{errorCorrectionLevel:'M',margin:4,width:320})}
+   return json(out.value,out.status);
+  }
+  if(action.startsWith('post-')){
+   const staffAuth=isRecruitmentAdmin(request)?{role:'rh'}:auth;
+   const live=isLive(request,context);
+   const enabled=live&&['admin','rh'].includes(staffAuth?.role)&&canSend(request,context)&&(readEnv('HNS_MAIL_PROVIDER')!=='gmail-oauth'||!!(await oauthStatus(db)).testedAt);
+   const out=await postEventAction({action,body,auth:staffAuth,db,secret,recruitmentRows,recruitmentCandidate,enabled,live,deliver:payload=>deliverInvitation(mailProvider(),payload,{db})});
    return json(out.value,out.status);
   }
   if(!auth)return fail('Session absente ou expirée',401,'NOT_AUTHENTICATED');
