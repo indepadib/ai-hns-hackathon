@@ -31,6 +31,6 @@ try{
   await page.locator('#p-decision').selectOption('retain');assert.equal(await page.locator('#p-stage').inputValue(),'rh-to-schedule');
   await page.locator('#p-notes').fill('Nouvelle note fictive');await page.locator('#p-save').click();await page.getByText('Enregistré.',{exact:true}).waitFor();
   await page.locator('[data-profile-tab=overview]').click();await page.getByText('Nouvelle note fictive',{exact:true}).waitFor();assert.equal(await page.locator('#profile-decision-label').textContent(),'Retenu');
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);assert.deepEqual(errors,[]);await page.close();
+  const geometry=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&getComputedStyle(e).position!=='absolute').slice(0,12).map(e=>({tag:e.tagName,cls:e.className,rect:e.getBoundingClientRect().right}))}));assert.ok(geometry.scroll<=geometry.width+1,JSON.stringify(geometry));assert.deepEqual(errors,[]);await page.close();
  }
 }finally{await browser.close()}
