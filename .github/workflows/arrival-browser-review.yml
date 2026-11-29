@@ -6,6 +6,9 @@ on:
       - 'scripts/arrival-browser-check.mjs'
       - 'scripts/guest-browser-check.mjs'
       - 'public/invites/**'
+      - 'public/feedback/**'
+      - 'scripts/feedback-browser-check.mjs'
+      - 'scripts/post-event-browser-check.mjs'
       - 'public/scout/**'
       - 'public/admin.js'
       - 'public/admin.css'
@@ -28,6 +31,7 @@ jobs:
       - run: npx playwright install chromium --with-deps
       - run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory public >/tmp/hns-http.log 2>&1 &
+          node scripts/feedback-browser-check.mjs
           node scripts/arrival-browser-check.mjs
           node scripts/guest-browser-check.mjs
           node scripts/scout-browser-check.mjs
