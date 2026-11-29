@@ -32,6 +32,7 @@ jobs:
       - run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory public >/tmp/hns-http.log 2>&1 &
           node scripts/feedback-browser-check.mjs
+          node scripts/post-event-browser-check.mjs
           node scripts/arrival-browser-check.mjs
           node scripts/guest-browser-check.mjs
           node scripts/scout-browser-check.mjs
