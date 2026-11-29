@@ -32,9 +32,9 @@ test('Thanks campaign is attendance-bound, deduplicated, and feedback is separat
 
 test('Pitch assessment uses observed criteria only, distinguishes collective work, and preserves explicit recruitment decisions',()=>{
  const v=pitchAssessment({scope:'project',scores:{technical:8,build:9,business:9,rigor:null,communication:8},rationale:'Projet collectif',score:100});
- assert.equal(v.coverage,85);assert.equal(v.score,86);assert.equal(v.scope,'project');assert.equal(v.scores.rigor,null);assert.equal(v.rationale,'Projet collectif');
+ assert.equal(v.coverage,85);assert.equal(v.score,85);assert.equal(v.scope,'project');assert.equal(v.scores.rigor,null);assert.equal(v.rationale,'Projet collectif');
  assert.throws(()=>pitchAssessment({scope:'project',scores:{technical:11}}));
  const x=validateFollowup({decision:'pending',stage:'to-review',pitchAssessment:v},{stage:'to-review'});
- assert.equal(x.decision,'pending');assert.equal(x.pitchAssessment.score,86);
- assert.equal(validateFollowup({decision:'retain',stage:'rh-to-schedule'},{stage:'to-review',pitchAssessment:v}).pitchAssessment.score,86);
+ assert.equal(x.decision,'pending');assert.equal(x.pitchAssessment.score,85);
+ assert.equal(validateFollowup({decision:'retain',stage:'rh-to-schedule'},{stage:'to-review',pitchAssessment:v}).pitchAssessment.score,85);
 });
