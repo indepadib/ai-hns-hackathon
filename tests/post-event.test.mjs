@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {postEventAction,thankYouMail,feedbackToken,validateFollowup,pitchAssessment} from '../lib/post-event.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {postEventAction,thankYouMail,feedbackToken,validateFollowup,pitchAssessment,applyPrivateShortlist} from '../lib/post-event.mjs';
 function fixture(){
  const m=new Map();let rev=0,sends=0;
  const db={get:async k=>m.has(k)?structuredClone(m.get(k).value):null,getWithMetadata:async k=>m.has(k)?{data:structuredClone(m.get(k).value),etag:m.get(k).etag}:null,list:async({prefix=''})=>({blobs:[...m.keys()].filter(k=>k.startsWith(prefix)).map(key=>({key}))}),setJSON:async(k,value,opts={})=>{const old=m.get(k);if(opts.onlyIfNew&&old||opts.onlyIfMatch&&old?.etag!==opts.onlyIfMatch)return{modified:false};m.set(k,{value:structuredClone(value),etag:String(++rev)});return{modified:true}}};
@@ -53,4 +53,20 @@ test('Recover actual guest evaluations by exact candidate-pass linkage, includin
  const list=await f.call('post-talent-list');assert.deepEqual(list.value.entries[0].guestEvaluationSummary,{count:2,average:80});assert.equal(list.value.entries[0].score,91);assert.deepEqual(list.value.entries[1].guestEvaluationSummary,{count:0,average:null});
  const detail=await f.call('post-talent-detail',{id:f.id});assert.equal(detail.value.project.id,team);assert.equal(detail.value.guestEvaluations.length,2);assert.equal(detail.value.guestEvaluations[0].guest,'Invité fictif B');assert.equal(detail.value.guestEvaluations[1].total,90);assert.equal(detail.value.guestEvaluations[1].scores.problem,90);
  assert.equal((await f.call('post-talent-detail',{id:f.id},{role:'guest'})).status,403);
+});
+
+test('Private shortlist imports only present unique full names and is idempotent; later RH edits persist',async()=>{
+ const f=fixture(),other='d'.repeat(64),pid2='e'.repeat(32);
+ f.rows.push({id:other,name:'Autre personne fictive',data:{opportunity:'CDI'}});
+ const participants=[{key:'participant-'+f.pid,value:{candidateId:f.id,checkedInAt:'2026-11-28T10:00Z'}},{key:'participant-'+pid2,value:{candidateId:other,checkedInAt:'2026-11-28T10:00Z'}}];
+ const pitchAssessment={scope:'solo-observation',scores:{technical:9,build:8,business:9,rigor:10,communication:9},rationale:'Évaluation fictive'};
+ const entries=[{name:'Participant fictif',reviewOrder:1,note:'Observation privée',decision:'retain',pitchAssessment},{name:'Autre personne fictive',reviewOrder:2,decision:'retain',pitchAssessment},{name:'Prénom',reviewOrder:3,decision:'retain',pitchAssessment},{name:'Absent fictif',reviewOrder:4,decision:'retain',pitchAssessment}];
+ const key='post-event-followup-v1-'+other;
+ await f.db.setJSON(key,{version:1,decision:'not-retain',stage:'closed',pitchNotes:'Décision existante'});
+ const follow=new Map();const run=()=>applyPrivateShortlist({db:f.db,entries,candidates:f.rows,participants,follow,now:()=>new Date('2026-11-30T10:00Z')});
+ const first=await run();assert.equal(first.matched,2);assert.equal(first.applied,2);assert.deepEqual(first.unmatched,['Prénom','Absent fictif']);
+ const a=follow.get(f.id);assert.equal(a.decision,'retain');assert.equal(a.stage,'rh-to-schedule');assert.equal(a.reviewOrder,1);assert.equal(a.pitchAssessment.score,89);assert.equal(a.pitchNotes,'Observation privée');assert.equal(follow.get(other).decision,'not-retain');
+ const updated=await f.call('post-talent-save',{id:f.id,version:a.version,decision:'reserve',stage:'to-review',pitchNotes:'Modifié par RH'});
+ assert.equal(updated.status,200);assert.equal(updated.value.followup.reviewOrder,1);assert.ok(updated.value.followup.shortlistImportedAt);
+ follow.clear();const second=await run();assert.equal(second.applied,0);assert.equal(second.already,2);assert.equal(follow.get(f.id).decision,'reserve');
 });
