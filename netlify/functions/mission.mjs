@@ -225,7 +225,7 @@ export default async function handler(request,context){
    const live=isLive(request,context);
    const enabled=live&&['admin','rh'].includes(staffAuth?.role)&&canSend(request,context)&&(readEnv('HNS_MAIL_PROVIDER')!=='gmail-oauth'||!!(await oauthStatus(db)).testedAt);
    let privateShortlist=null;
-   if(action==='post-talent-list'&&live&&['admin','rh'].includes(staffAuth?.role)){
+   if(['post-talent-list','post-shortlist-link'].includes(action)&&live&&['admin','rh'].includes(staffAuth?.role)){
     try{const count=Number(readEnv('HNS_PRIVATE_SHORTLIST_PARTS')||0);if(Number.isInteger(count)&&count>0&&count<=20){const parts=Array.from({length:count},(_,i)=>JSON.parse(readEnv('HNS_PRIVATE_SHORTLIST_'+(i+1))));if(parts.every(Array.isArray))privateShortlist=parts.flat()}}catch{/* never expose private configuration */}
    }
    const out=await postEventAction({action,body,auth:staffAuth,db,secret,recruitmentRows,recruitmentCandidate,enabled,live,privateShortlist,deliver:payload=>deliverInvitation(mailProvider(),payload,{db})});
