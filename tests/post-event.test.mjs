@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {postEventAction,thankYouMail,feedbackToken,validateFollowup,pitchAssessment,applyPrivateShortlist} from '../lib/post-event.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {postEventAction,thankYouMail,feedbackToken,validateFollowup,pitchAssessment,applyPrivateShortlist,matchShortlist} from '../lib/post-event.mjs';
 function fixture(){
  const m=new Map();let rev=0,sends=0;
  const db={get:async k=>m.has(k)?structuredClone(m.get(k).value):null,getWithMetadata:async k=>m.has(k)?{data:structuredClone(m.get(k).value),etag:m.get(k).etag}:null,list:async({prefix=''})=>({blobs:[...m.keys()].filter(k=>k.startsWith(prefix)).map(key=>({key}))}),setJSON:async(k,value,opts={})=>{const old=m.get(k);if(opts.onlyIfNew&&old||opts.onlyIfMatch&&old?.etag!==opts.onlyIfMatch)return{modified:false};m.set(k,{value:structuredClone(value),etag:String(++rev)});return{modified:true}}};
@@ -69,4 +69,15 @@ test('Private shortlist imports only present unique full names and is idempotent
  const updated=await f.call('post-talent-save',{id:f.id,version:a.version,decision:'reserve',stage:'to-review',pitchNotes:'Modifié par RH'});
  assert.equal(updated.status,200);assert.equal(updated.value.followup.reviewOrder,1);assert.ok(updated.value.followup.shortlistImportedAt);
  follow.clear();const second=await run();assert.equal(second.applied,0);assert.equal(second.already,2);assert.equal(follow.get(f.id).decision,'reserve');
+});
+
+test('Name matching handles reversed names and constrained spelling without merging ambiguous identities',()=>{
+ const candidates=[{id:'1'.repeat(64),name:'Abdallaoui Mohamed'},{id:'2'.repeat(64),name:'aheddar amine'},{id:'3'.repeat(64),name:'Nom Prénom'},{id:'4'.repeat(64),name:'Prénom Nom'},{id:'5'.repeat(64),name:'Hajar Test'}];
+ const participants=candidates.map((r,i)=>({key:'participant-'+String(i).repeat(32),value:{candidateId:r.id,checkedInAt:'2026-11-28'}}));
+ const entries=['Mohammed Abdellaoui','Ahedar Amine','Nom Prénom','Hajar'].map((name,i)=>({name,reviewOrder:i+1}));
+ const result=matchShortlist(entries,candidates,participants,new Map());
+ assert.equal(result.matches.length,2);
+ assert.equal(result.matches.find(x=>x.entry.reviewOrder===1).id,candidates[0].id);
+ assert.equal(result.matches.find(x=>x.entry.reviewOrder===2).id,candidates[1].id);
+ assert.deepEqual(result.unmatched,['Nom Prénom','Hajar']);
 });
