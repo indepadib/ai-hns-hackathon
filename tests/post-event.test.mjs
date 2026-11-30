@@ -38,3 +38,19 @@ test('Pitch assessment uses observed criteria only, distinguishes collective wor
  assert.equal(x.decision,'pending');assert.equal(x.pitchAssessment.score,85);
  assert.equal(validateFollowup({decision:'retain',stage:'rh-to-schedule'},{stage:'to-review',pitchAssessment:v}).pitchAssessment.score,85);
 });
+
+test('Recover actual guest evaluations by exact candidate-pass linkage, including earlier passes and team project',async()=>{
+ const f=fixture(),old='d'.repeat(32),guest='e'.repeat(32),guest2='f'.repeat(32),team='1'.repeat(32);
+ await f.db.setJSON('participant-'+old,{candidateId:f.id,workspace:{}});
+ await f.db.setJSON('participant-'+f.pid,{candidateId:f.id,checkedInAt:'2026-11-28T10:00Z'});
+ await f.db.setJSON('team-'+team,{members:[f.pid],workspace:{challenge:{id:'availability'}},score:{total:91}});
+ await f.db.setJSON('event-guest-v1-'+guest,{name:'Invité fictif A'});
+ await f.db.setJSON('event-guest-v1-'+guest2,{name:'Invité fictif B'});
+ const evalRow=(guestId,participantId,total,updatedAt)=>({guestId,participantId,total,updatedAt,scores:{problem:total},comment:'Commentaire fictif'});
+ await f.db.setJSON('guest-evaluation-v1-'+guest+'-'+old,evalRow(guest,old,80,'2026-11-28T11:00Z'));
+ await f.db.setJSON('guest-evaluation-v1-'+guest+'-'+f.pid,evalRow(guest,f.pid,90,'2026-11-28T12:00Z'));
+ await f.db.setJSON('guest-evaluation-v1-'+guest2+'-'+old,evalRow(guest2,old,70,'2026-11-28T13:00Z'));
+ const list=await f.call('post-talent-list');assert.deepEqual(list.value.entries[0].guestEvaluationSummary,{count:2,average:80});assert.equal(list.value.entries[0].score,91);assert.deepEqual(list.value.entries[1].guestEvaluationSummary,{count:0,average:null});
+ const detail=await f.call('post-talent-detail',{id:f.id});assert.equal(detail.value.project.id,team);assert.equal(detail.value.guestEvaluations.length,2);assert.equal(detail.value.guestEvaluations[0].guest,'Invité fictif B');assert.equal(detail.value.guestEvaluations[1].total,90);assert.equal(detail.value.guestEvaluations[1].scores.problem,90);
+ assert.equal((await f.call('post-talent-detail',{id:f.id},{role:'guest'})).status,403);
+});
